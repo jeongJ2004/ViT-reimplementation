@@ -1,4 +1,5 @@
-import torch
+import torch      
+
 import torch.nn as nn
 import torch.optim as optim
 from torch.optim.lr_scheduler import LambdaLR
@@ -37,7 +38,6 @@ def train(model, loader, criterion, optimizer, epoch, scheduler):
         _, predicted = outputs.max(1)
         correct += predicted.eq(lbls).sum().item()
         total += lbls.size(0)
-
     return running_loss / total, correct / total
 
 def validate(model, loader, criterion, epoch):
@@ -48,7 +48,7 @@ def validate(model, loader, criterion, epoch):
         for imgs, lbls in tqdm(loader, desc=f"Epoch {epoch} Validation"):
             imgs, lbls = imgs.to(device), lbls.to(device)
             outputs = model(imgs)
-            loss = criterion(outputs, labels)
+            loss = criterion(outputs, lbls)
             running_loss += loss.item() * imgs.size(0)
             _, predicted = outputs.max(1)
             correct += predicted.eq(lbls).sum().item()
@@ -57,17 +57,17 @@ def validate(model, loader, criterion, epoch):
 
 
 if __name__ == "__main__":
-    model = ViT(img_size=224, patch_size=16, num_classes=10, embed_dim=768, num_head=12, depth=12, mlp_dim=3072, dropout=0.0).to(device)
+    model = ViT(img_size=224, patch_size=16, num_classes=10, embed_dim=768, num_head=12, depth=12, mlp_dim=3072, dropout=0.1).to(device)
 
     optimizer = optim.Adam(
         model.parameters(),
-        lr=8e-4,
+        lr=3e-4,
         betas=(0.9, 0.999),
-        weight_decay=0.1
+        weight_decay=0.01
     )
     criterion = nn.CrossEntropyLoss()
 
-    epochs = 10
+    epochs = 100
     num_train_steps = len(train_loader) * epochs
     num_warmup_steps = min(10000, int(0.1 * num_train_steps))
     
@@ -75,10 +75,11 @@ if __name__ == "__main__":
 
     for epoch in range(1, epochs+1):
         train_loss, train_acc = train(model, train_loader, criterion, optimizer, epoch, scheduler)
-        val_loss, val_acc = validate(model, loader, criterion, epoch)
+        val_loss, val_acc = validate(model, test_loader, criterion, epoch)
 
         print(f"Epoch {epoch} Train Loss = {train_loss:.4f}, Train Acc = {train_acc:.4f}, "
               f"Val Loss={val_loss:.4f}, Val Acc={val_acc:.4f}")
+        
     
     torch.save(model.state_dict(), "vit_b16_cifar10.pth")
 
